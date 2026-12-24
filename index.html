@@ -152,31 +152,41 @@ const dname=(d,o)=>new Date(d+'T12:00').toLocaleDateString('en-US',o||{weekday:'
 const dshort=d=>dname(d,{weekday:'short'})+' '+(+d.slice(8));
 const hname=t=>new Date(t).toLocaleString('en-US',{weekday:'short',hour:'numeric'});
 
-// the free service rejects bursts, so run at most 3 requests at once and retry
+const limit=()=>({signal:AbortSignal.timeout(20000)}); // a stalled request must not hold up the page
+// the free service rejects bursts, so run at most 2 requests at once and retry
 let active=0;const waiting=[];
 const fetchModel=(m,places)=>queued(()=>requestModel(m,places));
 async function queued(fn){
- if(active>=3)await new Promise(r=>waiting.push(r));else active++;
- try{for(let k=0;;k++){try{return await fn()}catch(e){if(k>=2)throw e;await new Promise(r=>setTimeout(r,/minutely/i.test(e.message)?61e3:1500*(k+1)))}}}
+ if(active>=2)await new Promise(r=>waiting.push(r));else active++;
+ try{for(let k=0;;k++){try{return await fn()}catch(e){if(k>=(/concurrent/i.test(e.message)?7:2))throw e;if(/minutely/i.test(e.message))$('msg').textContent='The free data service is busy. Still trying; this can take about a minute.';await new Promise(r=>setTimeout(r,/minutely/i.test(e.message)?61e3:1000*Math.min(k+1,4)+Math.random()*1000))}}}
  finally{waiting.length?waiting.shift()():active--}}
 async function requestModel(m,places){
  const p=new URLSearchParams({latitude:places.map(c=>c.lat).join(),longitude:places.map(c=>c.lon).join(),hourly:VARS.join(),models:m.id,forecast_days:10,timezone:'America/New_York',temperature_unit:'fahrenheit',wind_speed_unit:'mph',precipitation_unit:'inch'});
- const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p);const j=await r.json();
+ const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p,limit());const j=await r.json();
  if(!r.ok)throw Error(j.reason||r.status);
  const list=Array.isArray(j)?j:[j],out={};
  list.forEach((x,i)=>{out[places[i].name]=x.hourly;S.elev[places[i].name]=x.elevation});
  return out}
-async function load(){
- if(S.loading)return;S.loading=true;$('refresh').disabled=true;$('status').textContent='Loading forecasts…';
- const failed=[];
+// Forecasts are kept for 30 minutes so reloading is instant and does not use up the free limit.
+const loadedAt=at=>`${Object.keys(S.data).length} of ${MODELS.length} models updated at ${new Date(at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}`;
+function saveForecasts(){
+ const data={};for(const[id,d]of Object.entries(S.data)){data[id]={};for(const[n,h]of Object.entries(d)){const{time,...rest}=h;data[id][n]=rest}}
+ store.set('fc',{at:S.at,time:S.time,data,elev:S.elev,runs:S.runs})}
+function useSaved(){
+ const c=store.get('fc',null),today=new Date().toLocaleDateString('sv-SE',{timeZone:'America/New_York'});
+ if(!c||Date.now()-c.at>30*6e4||c.time[0].slice(0,10)!==today||!MODELS.every(m=>c.data[m.id]&&S.places.every(p=>c.data[m.id][p.name])))return false;
+ Object.assign(S,{at:c.at,time:c.time,data:c.data,elev:c.elev,runs:c.runs});$('status').textContent=loadedAt(c.at);render();return true}
+async function load(force){
+ if(S.loading||(!force&&useSaved()))return;S.loading=true;$('refresh').disabled=true;$('status').textContent='Loading forecasts…';
+ const failed=[],first=!S.time.length;let done=0;
  await Promise.all(MODELS.map(async m=>{
-  try{const d=await fetchModel(m,S.places);S.data[m.id]=d;S.time=Object.values(d)[0].time}catch(e){failed.push(m.name);console.error(m.id,e)}
-  try{const j=await(await fetch(`https://api.open-meteo.com/data/${m.meta}/static/meta.json`)).json(),t=j.last_run_initialisation_time*1e3;
+  try{const d=await fetchModel(m,S.places);S.data[m.id]=d;S.time=Object.values(d)[0].time;done++;$('status').textContent=`${done} of ${MODELS.length} models loaded, getting the rest…`;if(first)render()}catch(e){failed.push(m.name);console.error(m.id,e)}
+  try{const j=await(await fetch(`https://api.open-meteo.com/data/${m.meta}/static/meta.json`,limit())).json(),t=j.last_run_initialisation_time*1e3;
    if(Date.now()-t<36*36e5)S.runs[m.id]=t;else delete S.runs[m.id]}catch{}
  }));
  S.loading=false;$('refresh').disabled=false;
- const got=MODELS.length-failed.length;
- $('status').textContent=got?`${got} of ${MODELS.length} models loaded at ${new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}`:'No forecasts loaded';
+ const got=MODELS.length-failed.length;if(got)S.at=Date.now();if(!failed.length)saveForecasts();
+ $('status').textContent=got?`${got} of ${MODELS.length} models updated at ${new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}`:'No forecasts loaded';
  $('msg').textContent=!failed.length?'':got?`Could not update ${failed.join(', ')}. Press Refresh to try again.`:'Could not reach the forecast service. Check your internet connection, then press Refresh.';
  render()}
 
@@ -202,7 +212,7 @@ const key=m=>`<i class="key${m.ai?' ai':''}" style="border-color:var(${m.c})"></
 function render(){
  const mt=metric(),D=days(),ms=on(),city=esc(S.city),short=city.split(',')[0];S.day=Math.min(S.day,Math.max(0,D.length-1));
  const opts=ps=>ps.map(p=>`<option${p.name===S.city?' selected':''}>${esc(p.name)}</option>`).join(''),mine=S.places.slice(BASE.length);
- $('city').innerHTML=(mine.length?`<optgroup label="Your towns">${opts(mine)}</optgroup>`:'')+`<optgroup label="Mountains">${opts(PEAKS)}</optgroup><optgroup label="Cities">${opts(BASE.filter(p=>!p.peak))}</optgroup>`;
+ const list=(mine.length?`<optgroup label="Your towns">${opts(mine)}</optgroup>`:'')+`<optgroup label="Mountains">${opts(PEAKS)}</optgroup><optgroup label="Cities">${opts(BASE.filter(p=>!p.peak))}</optgroup>`;if(list!==S.list)$('city').innerHTML=S.list=list;$('city').value=S.city;
  $('metrics').innerHTML=METRICS.map(m=>`<button class="opt" data-m="${m.k}" aria-pressed="${m.k===S.metric}">${m.label}</button>`).join('');
  $('models').innerHTML=MODELS.map(m=>`<button data-id="${m.id}" aria-pressed="${!S.off.has(m.id)}">${key(m)}${m.name}</button>`).join('');
  if(!D.length)return;
@@ -304,7 +314,7 @@ async function loadRadar(){
   const pts=[];for(let j=0;j<GY;j++)for(let i=0;i<GX;i++)pts.push([LAT0+(LAT1-LAT0)*j/(GY-1),LON0+(LON1-LON0)*i/(GX-1)]);
   const chunks=[];for(let i=0;i<pts.length;i+=100)chunks.push(pts.slice(i,i+100));
   const got=(await Promise.all(chunks.map(c=>queued(async()=>{
-   const r=await fetch('https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:c.map(p=>p[0].toFixed(2)).join(),longitude:c.map(p=>p[1].toFixed(2)).join(),hourly:'precipitation,snowfall',models:RM.map(m=>m.id).join(),forecast_days:14,timezone:'America/New_York',cell_selection:'nearest'}));
+   const r=await fetch('https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:c.map(p=>p[0].toFixed(2)).join(),longitude:c.map(p=>p[1].toFixed(2)).join(),hourly:'precipitation,snowfall',models:RM.map(m=>m.id).join(),forecast_days:14,timezone:'America/New_York',cell_selection:'nearest'}),limit());
    const j=await r.json();if(!r.ok)throw Error(j.reason||r.status);return j})))).flat();
   const time=got[0].hourly.time,n=Math.floor(time.length/3);
   // Each value is hundredths of a mm per hour, averaged over 3 hours. Negative means snow.
@@ -313,7 +323,7 @@ async function loadRadar(){
    for(let h=s*3+1;h<=s*3+3;h++)if(P[h]!=null){p+=P[h];f+=(F[h]||0)*10/7;k++}
    out.push(k?Math.round(p/k*100)*(f>p/2?-1:1):null)}return out});
   const d={at:Date.now(),steps:Array.from({length:n},(_,s)=>time[s*3]),v};
-  store.set('radar',d);useRadar(d)
+  store.set('radar',d);useRadar(d);if(/data service is busy/.test($('msg').textContent))$('msg').textContent=''
  }catch(e){console.error('radar',e);if(!R.data)$('r-time').textContent='Radar forecast unavailable. Wait a minute, then press Refresh.'}
  R.loading=false}
 function useRadar(d){
@@ -352,7 +362,7 @@ function drawStrip(){
  $('r-strip').innerHTML=`<svg viewBox="0 0 ${n} 4" preserveAspectRatio="none" style="height:44px" role="img" aria-label="Number of models showing rain or snow over the next two weeks"><rect id="r-mark" x="${R.step-R.min}" width="1" height="4" fill="var(--base)"/>${bars}<line x1="0" x2="${n}" y1="4" y2="4" stroke="var(--base)" vector-effect="non-scaling-stroke"/></svg>`;
  const ds=[];for(let s=R.min;s<d.steps.length;s++){const day=d.steps[s].slice(0,10);if(ds.at(-1)?.day!==day)ds.push({day,n:0});ds.at(-1).n++}
  const narrow=innerWidth<700;$('r-ticks').innerHTML=ds.map((x,i)=>`<span style="flex:${x.n}">${x.n<4||(narrow&&i%3)?'':narrow?+x.day.slice(8):dshort(x.day)}</span>`).join('')}
-function refreshAll(){loadLive();return load().then(loadRadar)}
+function refreshAll(force){loadLive();return load(force===true).then(loadRadar)}
 
 function pick(k,v){S[k]=v;store.set(k,v);render()}
 $('city').onchange=e=>pick('city',e.target.value);
@@ -362,7 +372,7 @@ document.addEventListener('click',e=>{const q=(s)=>e.target.closest?.(s);let x;
  else if(x=q('[data-day]')){S.day=+x.dataset.day;render();refocus(`[data-day="${S.day}"]`)}
  else if(x=q('[data-city]'))pick('city',x.dataset.city);
  else if(x=q('[data-id]')){const id=x.dataset.id;S.off.has(id)?S.off.delete(id):S.off.add(id);store.set('off',[...S.off]);render();refocus(`[data-id="${id}"]`)}});
-$('refresh').onclick=refreshAll;
+$('refresh').onclick=()=>refreshAll(true);
 $('find').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();const btn=$('find').querySelector('button');if(!q||S.loading||btn.disabled)return;btn.disabled=true;btn.textContent='Adding…';$('msg').textContent='';
  try{const [town,st]=q.split(',').map(s=>s.trim());
   const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:town,count:50,countryCode:'US'}))).json();
@@ -375,7 +385,7 @@ $('find').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();cons
    if(res.every(x=>x.status==='rejected'))throw Error('no model data');
    const miss=MODELS.filter((m,i)=>res[i].status==='rejected').map(m=>m.name);
    if(miss.length)$('msg').textContent=`${name} is missing ${miss.join(', ')}. Press Refresh to try again.`;
-   S.places.push(p);store.set('added',S.places.slice(BASE.length))}
+   S.places.push(p);store.set('added',S.places.slice(BASE.length));if(!miss.length)saveForecasts()}
   $('q').value='';pick('city',name)
  }catch(err){console.error(err);$('msg').textContent='Could not add that town. Check your connection and try again.'}
  finally{btn.disabled=false;btn.textContent='Add'}};
