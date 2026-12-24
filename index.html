@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weather Watch</title>
+<meta name="description" content="Compare nine leading weather models, live radar and two-week simulated radar for the Northeast US and its mountains.">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#f9f9f9">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--base:#c2c2c2;--land:#f1f1f1;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647;--mid:#efefef}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--base:#474747;--land:#262626;
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--mid:#383838}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 48px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+h1{font-size:24px;margin:0}h2{font-size:18px;margin:36px 0 2px}
+p{margin:0}.sub{color:var(--ink2);font-size:14px}
+button,select,input{max-width:100%;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--base);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--ink2)}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.bar form{display:flex;gap:6px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+[aria-pressed=true].opt{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.models{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px}
+.models button{font-size:13px;padding:4px 9px;display:flex;align-items:center;gap:7px}
+.models button[aria-pressed=false]{opacity:.5;text-decoration:line-through}
+#msg:not(:empty){margin-top:12px;padding:8px 12px;border:1px solid var(--base);border-radius:6px;background:var(--surface)}
+.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin-top:12px}
+.day{text-align:left;padding:10px;font-size:13px;line-height:1.4;display:flex;flex-direction:column;justify-content:flex-start}
+.day[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.day b{font-size:14px}.day .t{display:block;font-size:20px;font-weight:600;margin:2px 0}.day .t span{color:var(--ink2);font-weight:400}
+.day .l{display:block;color:var(--ink2)}.day .a{display:block;margin-top:6px;font-weight:600}
+.panel{background:var(--surface);border:1px solid var(--grid);border-radius:8px;margin-top:12px;padding:12px;position:relative}
+.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-top:12px}
+.maps .panel{margin:0;padding:10px}
+.mh{display:flex;justify-content:space-between;gap:8px;font-size:14px}.mh span{color:var(--ink2);font-size:12px;white-space:nowrap}
+svg{display:block;width:100%}svg text{font-family:inherit}
+.city{cursor:pointer}
+#tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--base);border-radius:6px;padding:8px 10px;font-size:13px;box-shadow:0 2px 10px #0003;display:none;white-space:nowrap;z-index:2}
+#tip div{display:flex;align-items:center;gap:7px}#tip div b{margin-left:auto;padding-left:14px;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{padding:7px 9px;text-align:right;border-bottom:1px solid var(--grid);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}thead th{color:var(--ink2);font-weight:500}
+.key{display:inline-block;width:18px;height:0;border-top:3px solid;flex:none}
+.key.ai{border-top-style:dashed}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+#r-time{font-size:18px;min-width:210px}
+#r-slider{width:100%;margin:0;padding:0;display:block;accent-color:var(--s1)}
+#r-strip{height:44px;margin:0 8px}
+.ticks{display:flex;margin:2px 8px 0;font-size:12px;color:var(--ink2)}.ticks span{flex:1;min-width:0;overflow:hidden;white-space:nowrap}
+.rmap{position:relative;aspect-ratio:300/268}.rmap>*{position:absolute;inset:0;width:100%;height:100%}
+.rmap canvas,.rmap img{opacity:.85}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:10px;font-size:13px;color:var(--ink2)}
+.legend span{display:flex;align-items:center;gap:4px}.legend i{width:18px;height:11px;border-radius:2px}
+.radar{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+@media(max-width:380px){.radar{grid-template-columns:1fr}}
+.notes{margin-top:36px;color:var(--ink2);font-size:13px;max-width:80ch}.notes p{margin-top:6px}
+a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Weather Watch</h1><p class="sub">Forecast models compared for the Northeast</p><p class="sub" id="status" role="status">Loading forecasts…</p></div><button id="refresh">Refresh</button></header>
+<div class="bar">
+  <select id="city" aria-label="Location"></select>
+  <form id="find"><input id="q" aria-label="Add a town" placeholder="Add a town" size="14"><button>Add</button></form>
+  <div class="seg" id="metrics" role="group" aria-label="Measure"></div>
+</div>
+<div class="models" id="models" role="group" aria-label="Models shown"></div>
+<div id="msg" role="alert"></div>
+
+<h2 id="h-days"></h2><p class="sub" id="peak"></p><p class="sub" id="split"></p>
+<div class="days" id="days"></div>
+
+<h2 id="h-chart"></h2><p class="sub" id="s-chart"></p>
+<div class="panel" id="chart"><div id="plot"></div><div id="tip"></div></div>
+
+<h2>Radar: now and the next 2 weeks</h2>
+<p class="sub">Real radar only shows what is falling now. The future maps are simulated radar: the rain and snow each model predicts, in 3-hour steps.</p>
+<div class="panel">
+ <div class="ctl"><button id="r-play" disabled>Play</button><button id="r-prev" aria-label="Back 3 hours" disabled>−3 h</button><button id="r-next" aria-label="Forward 3 hours" disabled>+3 h</button><b id="r-time">Loading radar…</b><span class="sub" id="r-conf"></span></div>
+ <p class="sub" id="r-striplabel"></p>
+ <div id="r-strip"></div>
+ <input type="range" id="r-slider" min="0" max="111" value="0" aria-label="Forecast time" disabled>
+ <div class="ticks" id="r-ticks" aria-hidden="true"></div>
+ <div class="legend" id="r-legend"></div>
+</div>
+<div class="maps radar" id="radar"></div>
+
+<h2 id="h-maps"></h2><p class="sub">Click a day above to change the date, or a city to switch to it.</p>
+<div class="maps" id="maps"></div>
+
+<h2 id="h-table"></h2>
+<div class="panel scroll" id="table"></div>
+
+<div class="notes">
+<p>Agreement compares each day's highs and precipitation. Strong: highs within 5° and precipitation within 0.15 in. Split: highs more than 10° apart or precipitation more than 0.5 in apart. The NWS Blend is left out of the medians and ranges because it already averages other models.</p>
+<p>Snow assumes about 7 inches of snow per inch of water, so cold, fluffy snow can pile up deeper than shown. A blank means the model does not publish that measure or does not reach that far.</p>
+<p>The simulated radar uses the four models here that forecast a full 14 days: ECMWF, ECMWF AIFS, GFS and AIGFS. Each is sampled about every 40 miles, so narrow storm bands are smoothed out. Past about a week, use it to spot possible stormy periods, not to plan around an exact time or place.</p>
+<p>Not an official forecast. For watches and warnings, see <a href="https://www.weather.gov/">weather.gov</a>. Forecast data: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), from ECMWF, NOAA, the Met Office, Environment Canada and DWD. Live radar: <a href="https://mesonet.agron.iastate.edu/">Iowa Environmental Mesonet</a>, from NEXRAD.</p>
+</div>
+</main>
+<script>
+const MODELS=[
+ {id:'ecmwf_ifs',meta:'ecmwf_ifs',name:'ECMWF',c:'--s1'},
+ {id:'ecmwf_aifs025_single',meta:'ecmwf_aifs025_single',name:'ECMWF AIFS (AI)',c:'--s2',ai:1},
+ {id:'gfs_global',meta:'ncep_gfs013',name:'GFS',c:'--s3'},
+ {id:'ncep_aigfs025',meta:'ncep_aigfs025',name:'AIGFS (AI)',c:'--s4',ai:1},
+ {id:'ukmo_global_deterministic_10km',meta:'ukmo_global_deterministic_10km',name:'UK Met Office',c:'--s5'},
+ {id:'gem_global',meta:'cmc_gem_gdps_15km',name:'Canadian GEM',c:'--s6'},
+ {id:'icon_global',meta:'dwd_icon',name:'German ICON',c:'--s7'},
+ {id:'gfs_hrrr',meta:'ncep_hrrr_conus',name:'HRRR (2-day)',c:'--s8'},
+ {id:'ncep_nbm_conus',meta:'ncep_nbm_conus',name:'NWS Blend',c:'--ink',blend:1}];
+const BASE=[['Boston, MA',42.36,-71.06],['New York, NY',40.71,-74.01],['Philadelphia, PA',39.95,-75.17],['Pittsburgh, PA',40.44,-80],['Harrisburg, PA',40.27,-76.88],['Scranton, PA',41.41,-75.66],['Atlantic City, NJ',39.36,-74.42],['Buffalo, NY',42.89,-78.88],['Syracuse, NY',43.05,-76.15],['Albany, NY',42.65,-73.75],['Hartford, CT',41.77,-72.67],['Providence, RI',41.82,-71.41,1],['Worcester, MA',42.26,-71.8,1],['Hyannis, MA',41.65,-70.28],['Concord, NH',43.21,-71.54],['Burlington, VT',44.48,-73.21],['Portland, ME',43.66,-70.26],['Bangor, ME',44.8,-68.77],['Caribou, ME',46.86,-68.01]]
+ .map(([name,lat,lon,off])=>({name,lat,lon,map:!off}));
+// Points sit on the summits: the service adjusts temperature to the terrain height at the exact spot.
+const PEAKS=[['Adirondack High Peaks (Mt. Marcy)',44.1127,-73.9237],['White Mountains (Mt. Washington)',44.2706,-71.3033],['Catskills (Slide Mountain)',41.999,-74.386],['Green Mountains (Mt. Mansfield)',44.5439,-72.8143],['Berkshires (Mt. Greylock)',42.6376,-73.1662],['Poconos (Mount Pocono)',41.122,-75.364],['Western Maine (Sugarloaf)',45.0314,-70.3131],['Katahdin, Maine',45.9044,-68.9213]]
+ .map(([name,lat,lon])=>({name,lat,lon,map:false,peak:true}));
+BASE.push(...PEAKS);
+// agg: how an hourly series becomes a daily number
+const METRICS=[
+ {k:'high',label:'High',v:'temperature_2m',agg:'max',u:'°',d:0,noun:'high temperature',line:'Hourly temperature (°F)'},
+ {k:'low',label:'Low',v:'temperature_2m',agg:'min',u:'°',d:0,noun:'low temperature',line:'Hourly temperature (°F)'},
+ {k:'rain',label:'Precipitation',v:'precipitation',agg:'sum',u:' in',d:2,noun:'precipitation',line:'Running total of rain and melted snow since midnight today (inches)'},
+ {k:'snow',label:'Snow',v:'snowfall',agg:'sum',u:' in',d:1,noun:'snowfall',line:'Running total of snowfall since midnight today (inches)'},
+ {k:'wind',label:'Wind',v:'wind_speed_10m',agg:'max',u:' mph',d:0,noun:'peak wind',line:'Hourly sustained wind (mph)'},
+ {k:'gust',label:'Gusts',v:'wind_gusts_10m',agg:'max',u:' mph',d:0,noun:'peak gust',line:'Hourly gusts (mph). The AI models do not publish gusts.'}];
+const VARS=[...new Set(METRICS.map(m=>m.v))];
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('nefc_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('nefc_'+k,JSON.stringify(v))}catch{}}};
+const S={places:[...BASE,...store.get('added',[])].filter((p,i,a)=>a.findIndex(x=>x.name===p.name)===i),city:store.get('city','Boston, MA'),metric:store.get('metric','high'),off:new Set(store.get('off',[])),day:0,data:{},elev:{},runs:{},time:[],outline:'',loading:false};
+if(!S.places.some(p=>p.name===S.city))S.city=BASE[0].name;
+
+const metric=()=>METRICS.find(m=>m.k===S.metric);
+const on=()=>MODELS.filter(m=>!S.off.has(m.id)&&S.data[m.id]);
+const hourly=(m,city,v)=>S.data[m.id]?.[city]?.[v];
+const days=()=>{const o=[];S.time.forEach((t,i)=>{const d=t.slice(0,10);if(o.at(-1)?.d!==d)o.push({d,i,n:0});o.at(-1).n++});return o};
+function daily(m,city,mt,day){const a=hourly(m,city,mt.v)?.slice(day.i,day.i+day.n);
+ if(!a||a.length<day.n||a.some(x=>x==null))return null; // partial days would give misleading highs and totals
+ return mt.agg==='sum'?a.reduce((x,y)=>x+y,0):Math[mt.agg](...a)}
+const fmt=(x,mt)=>x==null?'–':(+x.toFixed(mt.d)||0).toFixed(mt.d);
+const median=a=>{a=[...a].sort((x,y)=>x-y);const h=a.length>>1;return a.length%2?a[h]:(a[h-1]+a[h])/2};
+const dname=(d,o)=>new Date(d+'T12:00').toLocaleDateString('en-US',o||{weekday:'short',month:'short',day:'numeric'});
+const dshort=d=>dname(d,{weekday:'short'})+' '+(+d.slice(8));
+const hname=t=>new Date(t).toLocaleString('en-US',{weekday:'short',hour:'numeric'});
+
+// the free service rejects bursts, so run at most 3 requests at once and retry
+let active=0;const waiting=[];
+const fetchModel=(m,places)=>queued(()=>requestModel(m,places));
+async function queued(fn){
+ if(active>=3)await new Promise(r=>waiting.push(r));else active++;
+ try{for(let k=0;;k++){try{return await fn()}catch(e){if(k>=2)throw e;await new Promise(r=>setTimeout(r,/minutely/i.test(e.message)?61e3:1500*(k+1)))}}}
+ finally{waiting.length?waiting.shift()():active--}}
+async function requestModel(m,places){
+ const p=new URLSearchParams({latitude:places.map(c=>c.lat).join(),longitude:places.map(c=>c.lon).join(),hourly:VARS.join(),models:m.id,forecast_days:10,timezone:'America/New_York',temperature_unit:'fahrenheit',wind_speed_unit:'mph',precipitation_unit:'inch'});
+ const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p);const j=await r.json();
+ if(!r.ok)throw Error(j.reason||r.status);
+ const list=Array.isArray(j)?j:[j],out={};
+ list.forEach((x,i)=>{out[places[i].name]=x.hourly;S.elev[places[i].name]=x.elevation});
+ return out}
+async function load(){
+ if(S.loading)return;S.loading=true;$('refresh').disabled=true;$('status').textContent='Loading forecasts…';
+ const failed=[];
+ await Promise.all(MODELS.map(async m=>{
+  try{const d=await fetchModel(m,S.places);S.data[m.id]=d;S.time=Object.values(d)[0].time}catch(e){failed.push(m.name);console.error(m.id,e)}
+  try{const j=await(await fetch(`https://api.open-meteo.com/data/${m.meta}/static/meta.json`)).json(),t=j.last_run_initialisation_time*1e3;
+   if(Date.now()-t<36*36e5)S.runs[m.id]=t;else delete S.runs[m.id]}catch{}
+ }));
+ S.loading=false;$('refresh').disabled=false;
+ const got=MODELS.length-failed.length;
+ $('status').textContent=got?`${got} of ${MODELS.length} models loaded at ${new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}`:'No forecasts loaded';
+ $('msg').textContent=!failed.length?'':got?`Could not update ${failed.join(', ')}. Press Refresh to try again.`:'Could not reach the forecast service. Check your internet connection, then press Refresh.';
+ render()}
+
+async function loadOutline(){try{
+ const t=await(await fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json')).json(),{scale:s,translate:o}=t.transform;
+ const arcs=t.arcs.map(a=>{let x=0,y=0;return a.map(([dx,dy])=>[(x+=dx)*s[0]+o[0],(y+=dy)*s[1]+o[1]])});
+ const ring=r=>'M'+r.flatMap(i=>i<0?[...arcs[~i]].reverse():arcs[i]).map(([a,b])=>proj(a,b).map(n=>n.toFixed(1)).join()).join('L')+'Z';
+ const want=new Set(['23','33','50','25','44','09','36','34','42','10','24']);
+ S.outline=t.objects.states.geometries.filter(g=>want.has(g.id)).map(g=>`<path d="${(g.type==='Polygon'?[g.arcs]:g.arcs).flat().map(ring).join('')}"/>`).join('');
+ render();drawOutlines()}catch(e){console.error('outline',e)}}
+const W=300,H=268,K=Math.cos(43*Math.PI/180),Z=W/(14.2*K);
+const proj=(lon,lat)=>[(lon+80.9)*K*Z,(47.7-lat)*Z];
+
+const mix=(a,b,t)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));a=p(a);b=p(b);return a.map((v,i)=>Math.round(v+(b[i]-v)*t))};
+function shade(x,mt){ // temperature diverges around freezing; everything else is one hue
+ const mid=getComputedStyle(document.documentElement).getPropertyValue('--mid').trim();let rgb;
+ if(mt.v==='temperature_2m')rgb=x<32?mix(mid,'#1b64be',Math.min(1,(32-x)/32)):mix(mid,'#dc3c3d',Math.min(1,(x-32)/58));
+ else{const top={rain:1.5,snow:12,wind:40,gust:60}[mt.k];rgb=x<.5*10**-mt.d?mix(mid,mid,0):mix('#cce3fd','#0e3d7e',Math.min(1,x/top))}
+ const L=rgb.map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4),lum=.2126*L[0]+.7152*L[1]+.0722*L[2];
+ return[`rgb(${rgb})`,lum>.18?'#0b0b0b':'#fff']}
+const key=m=>`<i class="key${m.ai?' ai':''}" style="border-color:var(${m.c})"></i>`;
+
+function render(){
+ const mt=metric(),D=days(),ms=on(),city=esc(S.city),short=city.split(',')[0];S.day=Math.min(S.day,Math.max(0,D.length-1));
+ const opts=ps=>ps.map(p=>`<option${p.name===S.city?' selected':''}>${esc(p.name)}</option>`).join(''),mine=S.places.slice(BASE.length);
+ $('city').innerHTML=(mine.length?`<optgroup label="Your towns">${opts(mine)}</optgroup>`:'')+`<optgroup label="Mountains">${opts(PEAKS)}</optgroup><optgroup label="Cities">${opts(BASE.filter(p=>!p.peak))}</optgroup>`;
+ $('metrics').innerHTML=METRICS.map(m=>`<button class="opt" data-m="${m.k}" aria-pressed="${m.k===S.metric}">${m.label}</button>`).join('');
+ $('models').innerHTML=MODELS.map(m=>`<button data-id="${m.id}" aria-pressed="${!S.off.has(m.id)}">${key(m)}${m.name}</button>`).join('');
+ if(!D.length)return;
+ // daily consensus
+ const core=ms.filter(m=>!m.blend),get=(k,d)=>core.map(m=>daily(m,S.city,METRICS.find(x=>x.k===k),d)).filter(x=>x!=null);
+ let worst=null;
+ $('h-days').textContent=`${S.city}: what the models say together`;
+ $('days').innerHTML=D.map((d,i)=>{
+  const hi=get('high',d),lo=get('low',d),r=get('rain',d),s=get('snow',d);
+  const rg=(a,k)=>{const x=METRICS.find(m=>m.k===k),l=fmt(Math.min(...a),x),h=fmt(Math.max(...a),x);return l===h?l:`${l}–${h}`};
+  if(!hi.length)return`<button class="day" data-day="${i}" aria-pressed="${i===S.day}"><b>${dname(d.d)}</b><span class="l">No model data</span></button>`;
+  const sh=Math.max(...hi)-Math.min(...hi),sr=r.length?Math.max(...r)-Math.min(...r):0;
+  const score=sh/10+sr/.5;
+  if(hi.length>2&&(!worst||score>worst.score))worst={score,d:d.d,hi:rg(hi,'high'),r:r.length?rg(r,'rain'):null};
+  const ag=hi.length<3?'Too few models':sh>10||sr>.5?'▲ Split':sh<=5&&sr<=.15?'● Strong agreement':'◐ Some spread';
+  return`<button class="day" data-day="${i}" aria-pressed="${i===S.day}"><b>${dname(d.d)}</b><span class="t">${Math.round(median(hi))}° <span>${Math.round(median(lo))}°</span></span><span class="l">Highs ${rg(hi,'high')}°</span><span class="l">Precip ${r.length?rg(r,'rain')+' in':'–'}</span>${s.length&&Math.max(...s)>=.1?`<span class="l">Snow ${rg(s,'snow')} in</span>`:''}<span class="a">${ag}</span></button>`}).join('');
+ $('split').textContent=worst?`Large numbers are the median high and low. The widest disagreement is ${dname(worst.d,{weekday:'long',month:'long',day:'numeric'})}: highs of ${worst.hi}°${worst.r?` and precipitation of ${worst.r} in`:''}.`:'';
+ const peak=PEAKS.find(p=>p.name===S.city),el=S.elev[S.city];
+ $('peak').textContent=peak&&el!=null?`Temperatures are for about ${(Math.round(el*3.28084/50)*50).toLocaleString('en-US')} ft; valleys are often warmer. Exposed summits can be much windier and get more snow than shown.`:'';
+ // maps
+ const day=D[S.day];
+ $('h-maps').textContent=`${mt.noun[0].toUpperCase()+mt.noun.slice(1)} by model, ${dname(day.d,{weekday:'long',month:'long',day:'numeric'})}${mt.agg==='sum'?' (inches)':mt.u===' mph'?' (mph)':' (°F)'}`;
+ $('maps').innerHTML=ms.map(m=>{
+  const run=S.runs[m.id],vals=S.places.filter(p=>p.map||p.name===S.city).sort((a,b)=>(a.name===S.city)-(b.name===S.city)).map(p=>({p,x:daily(m,p.name,mt,day)}));
+  const none=vals.every(v=>v.x==null);
+  return`<div class="panel"><div class="mh"><b>${m.name}</b><span>${run?'Run '+new Date(run).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric'})+' ET':''}</span></div>
+  <svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${m.name} map"><g fill="var(--land)" stroke="var(--base)" stroke-width=".8" stroke-linejoin="round">${S.outline}</g>
+  ${none?`<text x="150" y="125" text-anchor="middle" font-size="13" fill="var(--ink)">No data for this day</text>`:vals.filter(v=>v.x!=null).map(({p,x})=>{const[a,b]=proj(p.lon,p.lat),[f,t]=shade(x,mt),w=mt.d===2?25:22,sel=p.name===S.city;
+   return`<g class="city" data-city="${esc(p.name)}"><title>${esc(p.name)}: ${fmt(x,mt)}${mt.u}</title><rect x="${a-w/2}" y="${b-8.5}" width="${w}" height="17" rx="5" fill="${f}" stroke="${sel?'var(--ink)':'var(--surface)'}" stroke-width="${sel?2:1}"/><text x="${a}" y="${b+3.7}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${t}">${fmt(x,mt)}</text></g>`}).join('')}</svg></div>`}).join('');
+ // table
+ $('h-table').textContent=`${S.city}: daily ${mt.noun}, model by model${mt.agg==='sum'?' (inches)':mt.u===' mph'?' (mph)':' (°F)'}`;
+ $('table').innerHTML=`<table><thead><tr><th>Model</th>${D.map(d=>`<th>${dshort(d.d)}</th>`).join('')}</tr></thead><tbody>${ms.map(m=>`<tr><td>${m.name}</td>${D.map(d=>`<td>${fmt(daily(m,S.city,mt,d),mt)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ chart(mt,D,ms,short);drawStrip()}
+
+let hover=null;
+function chart(mt,D,ms,short){
+ $('h-chart').textContent=`${S.city}: 10 days, hour by hour`;$('s-chart').textContent=mt.line;
+ const w=$('plot').clientWidth,h=320,l=44,r=12,t=10,b=28,n=S.time.length;
+ const ser=ms.map(m=>{const a=hourly(m,S.city,mt.v)||[];let y=[];
+  if(mt.agg==='sum'){let s=0;for(const v of a){if(v==null)break;y.push(s+=v)}}else y=a;
+  return{m,y}}).filter(s=>s.y.some(v=>v!=null));
+ const all=ser.flatMap(s=>s.y.filter(v=>v!=null));
+ if(!all.length){$('plot').innerHTML='<p class="sub">None of the selected models publish this measure here.</p>';hover=null;return}
+ let lo=mt.v==='temperature_2m'?Math.min(...all):0,hi=Math.max(...all,mt.agg==='sum'?.5:lo+5);
+ const raw=(hi-lo)/5,p=10**Math.floor(Math.log10(raw)),step=[1,2,5,10].map(x=>x*p).find(x=>x>=raw);
+ lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
+ const X=i=>l+i/(n-1)*(w-l-r),Y=v=>t+(hi-v)/(hi-lo)*(h-t-b);
+ let g='';for(let v=lo;v<=hi+step/2;v+=step)g+=`<line x1="${l}" x2="${w-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${l-7}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--ink2)">${+v.toFixed(2)}${mt.u==='°'?'°':''}</text>`;
+ const narrow=w<620;
+ D.forEach((d,i)=>{g+=`<line x1="${X(d.i)}" x2="${X(d.i)}" y1="${t}" y2="${h-b}" stroke="var(--grid)"/>`;if(!narrow||i%2===0)g+=`<text x="${X(d.i)+4}" y="${h-9}" font-size="12" fill="var(--ink2)">${dshort(d.d)}</text>`});
+ let fz='';if(mt.v==='temperature_2m'&&lo<32&&hi>32)fz=`<line x1="${l}" x2="${w-r}" y1="${Y(32)}" y2="${Y(32)}" stroke="var(--ink2)"/><text x="${w-r}" y="${Y(32)-5}" text-anchor="end" font-size="12" fill="var(--ink)" stroke="var(--surface)" stroke-width="4" paint-order="stroke">Freezing</text>`;
+ const path=y=>{let s='',pen=0;y.forEach((v,i)=>{if(v==null){pen=0;return}s+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);pen=1});return s};
+ $('plot').innerHTML=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(short)} ${mt.line}. Daily values are in the table below.">${g}${ser.map(s=>`<path d="${path(s.y)}" fill="none" stroke="var(${s.m.c})" stroke-width="2" stroke-linejoin="round" ${s.m.ai?'stroke-dasharray="6 4"':''}/>`).join('')}${fz}<line id="cross" y1="${t}" y2="${h-b}" stroke="var(--ink2)" visibility="hidden"/></svg>`;
+ hover={ser,mt,X,l,w,r,n}}
+$('chart').addEventListener('pointermove',e=>{if(!hover)return;const box=$('chart').getBoundingClientRect(),pb=$('plot').getBoundingClientRect(),{ser,mt,X,l,w,r,n}=hover;
+ const i=Math.max(0,Math.min(n-1,Math.round((e.clientX-pb.left-l)/(w-l-r)*(n-1))));
+ const rows=ser.filter(s=>s.y[i]!=null).sort((a,b)=>b.y[i]-a.y[i]);
+ $('cross').setAttribute('x1',X(i));$('cross').setAttribute('x2',X(i));$('cross').setAttribute('visibility','visible');
+ const tip=$('tip');tip.innerHTML=`<b>${hname(S.time[i])}</b>`+rows.map(s=>`<div>${key(s.m)}${s.m.name}<b>${fmt(s.y[i],mt)}${mt.u}</b></div>`).join('');tip.style.display='block';
+ const x=X(i)+pb.left-box.left;tip.style.left=(x+tip.offsetWidth+24>box.width?Math.max(4,x-tip.offsetWidth-12):x+12)+'px';tip.style.top='14px'});
+$('chart').addEventListener('pointerleave',()=>{$('tip').style.display='none';$('cross')?.setAttribute('visibility','hidden')});
+
+// ---------- radar ----------
+const RM=['ecmwf_ifs','ecmwf_aifs025_single','gfs_global','ncep_aigfs025'].map(id=>MODELS.find(m=>m.id===id));
+const GX=20,GY=15,LON0=-80.9,LAT0=47.7,LON1=LON0+W/(K*Z),LAT1=LAT0-H/Z;
+const RAIN=[[.1,'#7fd99a'],[.5,'#2fb457'],[1.5,'#0b7a33'],[3,'#f5d327'],[6,'#f28a1c'],[12,'#d8302f']]; // mm per hour
+const SNOW=[[.1,'#b6d5f8'],[.5,'#6aabf1'],[1.5,'#257de0'],[3,'#0f4a96']];
+const AGREE=['#cce3fd','#84b9f3','#257de0','#0e3d7e'];
+const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const RAINC=RAIN.map(([v,c])=>[v,hexRgb(c)]),SNOWC=SNOW.map(([v,c])=>[v,hexRgb(c)]),AGREEC=AGREE.map(hexRgb);
+const R={data:null,step:0,min:0,timer:null,loading:false};
+const mapSvg=cls=>`<svg class="${cls}" viewBox="0 0 ${W} ${H}" aria-hidden="true"></svg>`;
+function buildRadar(){
+ const tile=(id,name,sub,inner)=>`<div class="panel"><div class="mh"><b>${name}</b><span id="rs-${id}">${sub}</span></div><div class="rmap" role="img" aria-label="${name} radar map">${mapSvg('land')}${inner}${mapSvg('lines')}</div></div>`;
+ $('radar').innerHTML=RM.map((m,i)=>tile(i,m.name,'Simulated',`<canvas id="rc-${i}" width="${W}" height="${H}"></canvas>`)).join('')
+  +tile('agree','Model agreement','How many of the 4 show rain or snow',`<canvas id="rc-agree" width="${W}" height="${H}"></canvas>`)
+  +tile('live','Live radar','Loading…','<img id="r-live" alt="" hidden>');
+ const sw=c=>`<i style="background:${c}"></i>`;
+ $('r-legend').innerHTML=`<span>Rain: light ${RAIN.map(x=>sw(x[1])).join('')} heavy</span><span>Snow: light ${SNOW.map(x=>sw(x[1])).join('')} heavy</span><span>Agreement: 1 ${AGREE.map(sw).join('')} 4 models</span>`;
+ $('r-live').onload=()=>{$('r-live').hidden=false;$('rs-live').textContent='Observed, loaded '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})};
+ $('r-live').onerror=()=>{$('r-live').hidden=true;$('rs-live').textContent='Unavailable. Press Refresh.'};
+ $('r-slider').oninput=e=>{stopRadar();showStep(+e.target.value)};
+ $('r-prev').onclick=()=>{stopRadar();showStep(R.step-1)};$('r-next').onclick=()=>{stopRadar();showStep(R.step+1)};
+ $('r-play').onclick=()=>{if(R.timer)return stopRadar();const max=R.data.steps.length-1;if(R.step>=max)showStep(R.min);$('r-play').textContent='Pause';
+  R.timer=setInterval(()=>R.step>=max?stopRadar():showStep(R.step+1),350)}}
+function stopRadar(){clearInterval(R.timer);R.timer=null;$('r-play').textContent='Play'}
+function drawOutlines(){
+ document.querySelectorAll('.rmap .land').forEach(s=>s.innerHTML=`<g fill="var(--land)">${S.outline}</g>`);
+ const cs=BASE.filter(p=>['Boston, MA','New York, NY','Philadelphia, PA','Pittsburgh, PA','Buffalo, NY','Albany, NY','Burlington, VT','Portland, ME','Caribou, ME'].includes(p.name));
+ document.querySelectorAll('.rmap .lines').forEach(s=>s.innerHTML=`<g fill="none" stroke="var(--ink2)" stroke-width=".7" stroke-linejoin="round">${S.outline}</g>`+cs.map(p=>{const[x,y]=proj(p.lon,p.lat),e=x>205&&p.lat<46;return`<circle cx="${x}" cy="${y}" r="1.8" fill="var(--ink)"/><text x="${x+(e?4:-4)}" y="${y+3}" text-anchor="${e?'start':x<40?'start':'end'}" ${x<40?`dx="8"`:''} font-size="9" fill="var(--ink)" stroke="var(--surface)" stroke-width="2.5" paint-order="stroke">${p.name.split(',')[0]}</text>`}).join(''))}
+function loadLive(){
+ $('r-live').src='https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?'+new URLSearchParams({SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetMap',LAYERS:'nexrad-n0q',STYLES:'',FORMAT:'image/png',TRANSPARENT:'TRUE',SRS:'EPSG:4326',BBOX:[LON0,LAT1,LON1,LAT0].map(x=>x.toFixed(3)).join(),WIDTH:900,HEIGHT:804,_:Math.floor(Date.now()/3e5)})}
+async function loadRadar(){
+ if(R.loading)return;
+ const cached=store.get('radar',null);
+ if(cached&&Date.now()-cached.at<3*36e5){if(R.data?.at!==cached.at)useRadar(cached);return}
+ R.loading=true;
+ try{
+  const pts=[];for(let j=0;j<GY;j++)for(let i=0;i<GX;i++)pts.push([LAT0+(LAT1-LAT0)*j/(GY-1),LON0+(LON1-LON0)*i/(GX-1)]);
+  const chunks=[];for(let i=0;i<pts.length;i+=100)chunks.push(pts.slice(i,i+100));
+  const got=(await Promise.all(chunks.map(c=>queued(async()=>{
+   const r=await fetch('https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:c.map(p=>p[0].toFixed(2)).join(),longitude:c.map(p=>p[1].toFixed(2)).join(),hourly:'precipitation,snowfall',models:RM.map(m=>m.id).join(),forecast_days:14,timezone:'America/New_York',cell_selection:'nearest'}));
+   const j=await r.json();if(!r.ok)throw Error(j.reason||r.status);return j})))).flat();
+  const time=got[0].hourly.time,n=Math.floor(time.length/3);
+  // Each value is hundredths of a mm per hour, averaged over 3 hours. Negative means snow.
+  // Hourly values cover the hour before their timestamp, so a step uses the three after its start.
+  const v=RM.map(m=>{const out=[];for(let s=0;s<n;s++)for(const g of got){const P=g.hourly['precipitation_'+m.id],F=g.hourly['snowfall_'+m.id];let p=0,f=0,k=0;
+   for(let h=s*3+1;h<=s*3+3;h++)if(P[h]!=null){p+=P[h];f+=(F[h]||0)*10/7;k++}
+   out.push(k?Math.round(p/k*100)*(f>p/2?-1:1):null)}return out});
+  const d={at:Date.now(),steps:Array.from({length:n},(_,s)=>time[s*3]),v};
+  store.set('radar',d);useRadar(d)
+ }catch(e){console.error('radar',e);if(!R.data)$('r-time').textContent='Radar forecast unavailable. Wait a minute, then press Refresh.'}
+ R.loading=false}
+function useRadar(d){
+ const keep=R.data?.steps[R.step];stopRadar();R.data=d;
+ const now=new Date().toLocaleString('sv-SE',{timeZone:'America/New_York'}).replace(' ','T').slice(0,16);
+ R.min=Math.max(0,d.steps.findLastIndex(t=>t<=now));
+ const sl=$('r-slider');sl.min=R.min;sl.max=d.steps.length-1;
+ for(const id of['r-play','r-prev','r-next','r-slider'])$(id).disabled=false;
+ drawStrip();showStep(Math.max(R.min,d.steps.indexOf(keep)))}
+// weights for reading the coarse grid at any map position
+function gridAt(px,py){const x=Math.max(0,Math.min(GX-1.001,px/W*(GX-1))),y=Math.max(0,Math.min(GY-1.001,py/H*(GY-1))),i=x|0,j=y|0,a=x-i,b=y-j,c=j*GX+i;
+ return[c,c+1,c+GX,c+GX+1,(1-a)*(1-b),a*(1-b),(1-a)*b,a*b]}
+const LUT=Array.from({length:W*H},(_,k)=>gridAt(k%W+.5,(k/W|0)+.5));
+function sample(v,o,g){let p=0,s=0;for(let q=0;q<4;q++){const x=v[o+g[q]]||0,w=g[q+4];p+=Math.abs(x)*w;if(x<0)s-=x*w}return[p/100,s>p/2]}
+function showStep(s){
+ if(!R.data)return;const d=R.data;s=Math.max(R.min,Math.min(d.steps.length-1,s));R.step=s;
+ const sl=$('r-slider'),o=s*GX*GY,count=new Uint8Array(W*H);sl.value=s;
+ const start=new Date(d.steps[s]),end=new Date(+start+3*36e5),hr=x=>x.toLocaleTimeString('en-US',{hour:'numeric'});
+ const label=`${dname(d.steps[s].slice(0,10))}, ${hr(start)}–${hr(end)}`;$('r-time').textContent=label;sl.setAttribute('aria-valuetext',label);
+ const lead=(s-R.min)/8;$('r-conf').textContent=lead<3?'Days 1–3: timing and location are usually useful':lead<7?'Days 4–7: trust the general storm, not the details':'Week 2: low confidence, watch the trend only';
+ d.v.forEach((v,mi)=>{const cx=$('rc-'+mi).getContext('2d'),im=cx.createImageData(W,H),px=im.data;let any=false;
+  for(let q=0;q<GX*GY&&!any;q++)any=v[o+q]!=null;
+  $('rs-'+mi).textContent=any?'Simulated':'No data for this time';
+  for(let k=0;k<W*H;k++){const[p,snow]=sample(v,o,LUT[k]);if(p<.1)continue;count[k]++;
+   const ramp=snow?SNOWC:RAINC;let c=ramp[0][1];for(const[th,col]of ramp)if(p>=th)c=col;
+   px[k*4]=c[0];px[k*4+1]=c[1];px[k*4+2]=c[2];px[k*4+3]=255}
+  cx.putImageData(im,0,0)});
+ const cx=$('rc-agree').getContext('2d'),im=cx.createImageData(W,H);
+ count.forEach((n,k)=>{if(n){const c=AGREEC[n-1];im.data.set([...c,255],k*4)}});cx.putImageData(im,0,0);
+ const m=$('r-mark');if(m){m.setAttribute('x',s-R.min)}}
+function drawStrip(){
+ if(!R.data)return;const d=R.data,c=S.places.find(p=>p.name===S.city),g=gridAt(...proj(c.lon,c.lat)),n=d.steps.length-R.min;
+ let bars='';for(let s=R.min;s<d.steps.length;s++){const k=d.v.filter(v=>sample(v,s*GX*GY,g)[0]>=.1).length;
+  if(k)bars+=`<rect x="${s-R.min+.1}" y="${4-k}" width=".8" height="${k}" fill="var(--s1)"/>`}
+ $('r-striplabel').textContent=`${S.city}: taller bars mean more of the 4 models show rain or snow. Drag the slider to a bar to see that storm.`;
+ $('r-strip').innerHTML=`<svg viewBox="0 0 ${n} 4" preserveAspectRatio="none" style="height:44px" role="img" aria-label="Number of models showing rain or snow over the next two weeks"><rect id="r-mark" x="${R.step-R.min}" width="1" height="4" fill="var(--base)"/>${bars}<line x1="0" x2="${n}" y1="4" y2="4" stroke="var(--base)" vector-effect="non-scaling-stroke"/></svg>`;
+ const ds=[];for(let s=R.min;s<d.steps.length;s++){const day=d.steps[s].slice(0,10);if(ds.at(-1)?.day!==day)ds.push({day,n:0});ds.at(-1).n++}
+ const narrow=innerWidth<700;$('r-ticks').innerHTML=ds.map((x,i)=>`<span style="flex:${x.n}">${x.n<4||(narrow&&i%3)?'':narrow?+x.day.slice(8):dshort(x.day)}</span>`).join('')}
+function refreshAll(){loadLive();return load().then(loadRadar)}
+
+function pick(k,v){S[k]=v;store.set(k,v);render()}
+$('city').onchange=e=>pick('city',e.target.value);
+document.addEventListener('click',e=>{const q=(s)=>e.target.closest?.(s);let x;
+ const refocus=s=>document.querySelector(s)?.focus();
+ if(x=q('[data-m]')){pick('metric',x.dataset.m);refocus(`[data-m="${S.metric}"]`)}
+ else if(x=q('[data-day]')){S.day=+x.dataset.day;render();refocus(`[data-day="${S.day}"]`)}
+ else if(x=q('[data-city]'))pick('city',x.dataset.city);
+ else if(x=q('[data-id]')){const id=x.dataset.id;S.off.has(id)?S.off.delete(id):S.off.add(id);store.set('off',[...S.off]);render();refocus(`[data-id="${id}"]`)}});
+$('refresh').onclick=refreshAll;
+$('find').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();const btn=$('find').querySelector('button');if(!q||S.loading||btn.disabled)return;btn.disabled=true;btn.textContent='Adding…';$('msg').textContent='';
+ try{const [town,st]=q.split(',').map(s=>s.trim());
+  const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:town,count:50,countryCode:'US'}))).json();
+  const AB={ME:'Maine',NH:'New Hampshire',VT:'Vermont',MA:'Massachusetts',RI:'Rhode Island',CT:'Connecticut',NY:'New York',NJ:'New Jersey',PA:'Pennsylvania'};
+  const hit=(j.results||[]).find(r=>{const a=Object.entries(AB).find(([,n])=>n===r.admin1);return a&&(!st||[a[0],a[1].toUpperCase()].includes(st.toUpperCase()))});
+  if(!hit){$('msg').textContent=`No Northeast town found for “${q}”. Try the town name with its state, such as “Ithaca, NY”.`;return}
+  const name=`${hit.name}, ${Object.keys(AB).find(k=>AB[k]===hit.admin1)}`;
+  if(!S.places.some(p=>p.name===name)){const p={name,lat:+hit.latitude.toFixed(3),lon:+hit.longitude.toFixed(3),map:false};
+   const res=await Promise.allSettled(MODELS.map(async m=>{const d=await fetchModel(m,[p]);S.data[m.id]={...S.data[m.id],...d}}));
+   if(res.every(x=>x.status==='rejected'))throw Error('no model data');
+   const miss=MODELS.filter((m,i)=>res[i].status==='rejected').map(m=>m.name);
+   if(miss.length)$('msg').textContent=`${name} is missing ${miss.join(', ')}. Press Refresh to try again.`;
+   S.places.push(p);store.set('added',S.places.slice(BASE.length))}
+  $('q').value='';pick('city',name)
+ }catch(err){console.error(err);$('msg').textContent='Could not add that town. Check your connection and try again.'}
+ finally{btn.disabled=false;btn.textContent='Add'}};
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,120)});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',render);
+setInterval(refreshAll,60*6e4);
+buildRadar();render();refreshAll();loadOutline();
+</script>
+</body>
+</html>
